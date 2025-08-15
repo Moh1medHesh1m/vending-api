@@ -1,0 +1,40 @@
+version: '3.9'
+services:
+  db:
+    image: postgres:16
+    container_name: vending-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: vending
+      POSTGRES_USER: postgres
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vending"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    container_name: vending-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      LOG_LEVEL: info
+      JWT_SECRET: super_secret_change_me
+      DATABASE_URL: postgres://postgres:postgres@db:5432/vending
+    ports:
+      - '3000:3000'
+    command: sh -c "for i in $(seq 1 10); do npm run db:migrate:run && break; echo 'Waiting for DB/migrations...'; sleep 5; done; npm run typeorm -- schema:sync; node dist/main.js"
+
+volumes:
+  pgdata:
+
+
